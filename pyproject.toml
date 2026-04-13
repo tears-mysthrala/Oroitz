@@ -32,7 +32,7 @@ black = "^26.1.0"
 pre-commit = "^4.3.0"
 pytest-asyncio = "^1.2.0"
 pyinstaller = "^6.5.0"
-psutil = "^7.1.2"
+psutil = "^7.2.2"
 safety = "^3.6.2"
 
 [tool.poetry.group.gui.dependencies]

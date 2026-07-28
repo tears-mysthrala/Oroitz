@@ -1,148 +1,132 @@
 # Oroitz
 
-Oroitz is a cross-platform wrapper around Volatility 3 that delivers a shared Python core, a Textual-powered TUI, a PySide6 desktop GUI, and a CLI so analysts can run guided memory forensics workflows with minimal setup.
+Oroitz (*"memory"* in Basque) is an **educational wrapper around [Volatility 3](https://www.volatilityfoundation.org/)** built to lower the initial friction for students who are learning memory forensics. It provides a shared Python core plus CLI, Textual TUI, and PySide6 GUI front-ends that run guided Volatility 3 workflows and normalize their output.
 
-## Overview
+> **Status: learning project, not production software.**
+> Oroitz is a teaching tool for labs and coursework. It is **not** a production forensics platform, **not** an incident-response tool, and its output must never be treated as a substitute for analyst judgment or forensic methodology.
 
-Oroitz delivers a complete, production-ready memory forensics platform built on Volatility 3:
+## What Oroitz automates
 
-- **Unified API**: Streamlines common Volatility investigations through a consistent, high-level interface
-- **Multi-Interface**: Choose between CLI, GUI, or TUI based on your workflow preferences
-- **Real Execution**: Direct integration with Volatility 3 CLI for authentic memory analysis
-- **Auto-Detection**: Automatic symbol table detection eliminates manual profile configuration
-- **Structured Output**: Normalized plugin outputs in JSON/CSV formats for downstream analysis
-- **Extensible**: Plugin architecture supports custom workflows and output processors
+- Launching common Volatility 3 plugins (process listing, network scan, `malfind`, SID enumeration, and similar) from simple commands or guided interfaces, so beginners can focus on reading results instead of memorizing CLI flags.
+- Symbol-table / OS detection — delegated entirely to Volatility 3's automagic.
+- Normalizing plugin output into JSON (and CSV for some workflows) for easier inspection in class.
+- Analysis sessions with persistence, a result cache, and automatic retries with backoff for transient Volatility failures.
 
-## Features
+## What Oroitz does NOT automate
 
-### Core Engine
+- **It does not analyze memory by itself.** Every result comes from Volatility 3. Understanding what each plugin shows — and where it can be fooled — is the student's job, and Oroitz deliberately does not hide that.
+- **It does not decide whether a system is compromised.** There is no verdict, scoring, or automated detection logic.
+- **It does not replace forensic methodology** (acquisition, chain of custody, documentation, peer review).
+- **It does not ship memory samples.** See [Memory samples](#memory-samples) below.
+- **It is not a multi-user or enterprise tool**: no roles, no evidence management, no chain-of-custody guarantees.
 
-- **Real Volatility 3 Integration**: Direct CLI execution with automatic symbol table detection
-- **Workflow Orchestration**: Plugin execution, result aggregation, and error handling
-- **Output Normalization**: Structured JSON/CSV export with schema validation
-- **Session Management**: Configuration persistence and analysis history
-- **Caching System**: Performance optimization for repeated analyses
-- **Telemetry & Logging**: Comprehensive observability and debugging
+### Important caveat: mock-data fallback
 
-### Workflows
+When a Volatility plugin fails to execute, Oroitz falls back to **deterministic mock data** for non-sensitive plugins so the interfaces can still be explored without a working setup (see `docs/adrs/ADR-0004-retry-and-fallback.md`). Results produced this way are flagged (`used_mock`) in the `ExecutionResult` model. Credential-related plugins (`windows.hashdump`, `windows.cachedump`, `windows.lsadump`) never fall back — they report the failure instead. When working with Oroitz, always verify that results came from a real execution before drawing conclusions.
 
-- **Quick Triage**: Complete process, network, and memory analysis suite
-- **Extensible Registry**: Plugin architecture for custom analysis pipelines
+## Attribution and licenses
 
-### Interfaces
+All memory analysis in Oroitz is performed by **Volatility 3**, developed and maintained by the **Volatility Foundation** (<https://www.volatilityfoundation.org/>, <https://github.com/volatilityfoundation/volatility3>). Volatility 3 is distributed under its own license — consult the Volatility 3 repository for terms. Oroitz itself is released under the MIT License (see [`LICENSE`](LICENSE)).
 
-- **CLI**: Full-featured command-line interface with JSON/CSV export
-- **GUI**: Polished PySide6 desktop application with visual workflow management
-- **TUI**: Keyboard-driven Textual interface for terminal-based analysis
+## Compatibility
 
-### Testing & Quality
+Only versions pinned by `pyproject.toml` are claimed as supported:
 
-- **Comprehensive Test Suite**: 53 passing tests covering all components
-- **Real Memory Samples**: Included forensic samples for integration testing
-- **Real Memory Samples**: Not included in the repository due to size and privacy constraints. Use `assets/samples.json` and the helper script `scripts/fetch_samples.py` to download approved sample images into a local `samples/` directory for integration testing. See `samples/README.md` for details.
-- **Retry Mechanism**: Automatic retries for transient failures with configurable backoff
-- **Code Quality**: Ruff linting and Black formatting enforced
+- **Python**: `>=3.11, <3.13` (Python 3.11 recommended; some Volatility 3 plugins have known issues on 3.12)
+- **Volatility 3**: `^2.26.2` (i.e. `>=2.26.2, <3.0.0`)
+- **GUI (optional dependency group)**: PySide6 `^6.7.0`
 
-## Project Status
+Anything outside these ranges is untested.
 
-Oroitz is a fully functional cross-platform Volatility 3 wrapper with complete CLI, GUI, and TUI interfaces. The system uses real Volatility 3 execution with automatic symbol table detection, comprehensive testing, and production-ready documentation. All core workflows are operational with proper output normalization and export capabilities.
+## Telemetry and logging — honest description
 
-## Development Roadmap
+"Telemetry" in this codebase means **local structured logging only**. `oroitz/core/telemetry.py` emits JSON log events to stdout (plugin start/success/failure, retries, durations). **No data leaves the machine**: there is no analytics backend, no remote endpoint, and no usage tracking.
 
-See [ROADMAP.md](ROADMAP.md) for the complete development roadmap and progress tracking.
+The `OROITZ_TELEMETRY_ENABLED` setting (and the corresponding checkbox in the GUI/TUI settings) currently only stores a preference — it does not enable any remote reporting, because no reporting exists. Treat it as a placeholder.
+
+## Traceability
+
+For coursework and lab reproducibility, Oroitz currently provides:
+
+- **Command logging**: the exact Volatility 3 command line is logged on the CLI execution path (`oroitz/core/executor.py`).
+- **Structured events**: plugin name, duration, retry attempts, and errors are emitted as JSON log events.
+- **Result export**: normalized results can be exported to JSON/CSV.
+- **Session persistence**: sessions are stored under `~/.oroitz/sessions`.
+
+Not yet implemented (tracked in [`ROADMAP.md`](ROADMAP.md)):
+
+- Recording the Volatility 3 / plugin versions inside exported results.
+- A per-session audit file (command + result + environment) suitable for coursework submission.
 
 ## Getting Started
 
-1. Install Python 3.11 or 3.12 and ensure `python --version` reports 3.11.x or 3.12.x. **Note:** Python 3.11 is recommended for maximum compatibility with all Volatility3 plugins. Python 3.12 is supported but some advanced plugins may have compatibility issues.
+1. Install Python 3.11 or 3.12 and ensure `python --version` reports 3.11.x or 3.12.x. Python 3.11 is recommended for maximum compatibility with Volatility 3 plugins.
 2. Install Poetry per the instructions at <https://python-poetry.org/docs/#installation>.
-3. From the repository root, run `poetry install` to create the virtual environment and pull dependencies.
+3. From the repository root, run `poetry install` to create the virtual environment and pull dependencies. For the GUI, run `poetry install --with gui`.
 4. Activate the Poetry shell with `poetry shell`, or prefix commands with `poetry run`.
 5. Run the quality checks: `poetry run pytest` for tests and `poetry run ruff check .` for linting.
-6. Install the Volatility community plugin pack so hash extraction plugins are available:
+6. (Optional) Install the Volatility community plugin pack so hash-extraction plugins are available:
 
    ```bash
    poetry run python scripts/setup_volatility_plugins.py --dest vendor/volatility_plugins --update-env
    ```
 
-   This downloads the `community3` bundle into `vendor/volatility_plugins` and writes `OROITZ_PLUGIN_DIRS` into `.env`. If the download fails (for example, offline environment), fetch the archive manually from `https://github.com/volatilityfoundation/community3` and point `OROITZ_PLUGIN_DIRS` at the extracted directory.
+   This downloads the `community3` bundle into `vendor/volatility_plugins` and writes `OROITZ_PLUGIN_DIRS` into `.env`. If the download fails (for example, offline environment), fetch the archive manually from <https://github.com/volatilityfoundation/community3> and point `OROITZ_PLUGIN_DIRS` at the extracted directory.
 
-Volatility 3 is listed as a dependency in `pyproject.toml`; no additional manual installation is required for local development. Representative memory images are not committed to this repository because they are large and may contain sensitive data. To obtain approved test samples, use `assets/samples.json` together with the helper script `scripts/fetch_samples.py` which will download verified samples into the local `samples/` directory. See `samples/README.md` for instructions and licensing/provenance guidance. The system automatically detects symbol tables from memory images — no manual profile configuration needed.
+### Memory samples
+
+**No memory images are included in this repository** — they are large and may contain sensitive data. To obtain approved teaching samples, use `assets/samples.json` together with the helper script:
+
+```bash
+# List available samples
+python scripts/fetch_samples.py --list
+
+# Download one sample into the local (git-ignored) samples/ directory
+python scripts/fetch_samples.py --id samsclass-memdump
+```
+
+See `samples/README.md` for provenance and licensing guidance. Verify the license and terms of use of any sample you download, and never commit memory images to git.
 
 ### Running Oroitz
 
-Once installed, you can run Oroitz in several ways:
+- **CLI**: `poetry run python -m oroitz.cli --help`
+- **Quick triage**: `poetry run python -m oroitz.cli quick-triage samples/your-image.mem --output results.json`
+- **Account enumeration**: `poetry run python -m oroitz.cli accounts samples/your-image.mem --output accounts.json`
+- **TUI**: `poetry run python -m oroitz.ui.tui`
+- **GUI**: `poetry run python -m oroitz.ui.gui` (requires the `gui` dependency group)
 
-- **CLI**: `poetry run python -m oroitz.cli --help` to see available commands
-- **Account enumeration**: `poetry run python -m oroitz.cli accounts samples/memdump.mem --output accounts.json`
-- **GUI**: `poetry run python -m oroitz.ui.gui` to launch the PySide6 desktop application
-- **TUI**: `poetry run python -m oroitz.ui.tui` to launch the Textual terminal interface
-
-Example CLI usage:
-
-```bash
-# Run quick triage analysis (Volatility 3 auto-detects symbol tables)
-poetry run python -m oroitz.cli quick-triage /path/to/memory/image.mem --output results.json
-
-# Test with a real memory sample (example)
-# 1) Fetch an approved sample into the local samples/ directory (example uses a small, CI-friendly sample):
-#    python scripts/fetch_samples.py --id samsclass-memdump
-#    # If the sample is an archive (e.g. .7z), extract it to produce the memory image file.
-# 2) Run quick-triage against the downloaded sample:
-poetry run python -m oroitz.cli quick-triage samples/windows-sample-memory.dmp --output real-results.json
-
-# Or fetch and use the Linux sample image (if available locally):
-#    python scripts/fetch_samples.py --id volatility-win7-sp1-x64
-poetry run python -m oroitz.cli quick-triage samples/linux-sample-memory.bin --output real-results-linux.json
-```
+The workflow registry (`oroitz/core/workflow.py`) defines additional workflow specs (`process_deepdive`, `network_focus`, `malware_hunt`, `timeline_overview`, ...), but today only `quick_triage` and `account_enumeration` are wired to the CLI and to output normalization. The rest are reachable from the UI layer but produce unnormalized results — see [`ROADMAP.md`](ROADMAP.md).
 
 ### Building and Packaging
 
-Oroitz can be packaged as standalone executables for distribution using PyInstaller. The build system creates platform-specific executables for CLI, GUI, and TUI interfaces.
-
-#### Local Building
+Oroitz can be packaged as standalone executables using PyInstaller for classroom distribution.
 
 **On Windows:**
 
 ```powershell
-# Install dependencies and build
 .\build.ps1 install
 .\build.ps1 build
-
-# Or run full release build
-.\build.ps1 release
 ```
 
 **On Linux/macOS:**
 
 ```bash
-# Install dependencies and build
 make install
 make build
-
-# Or run full release build
-make release
 ```
 
-Built executables will be placed in the `dist/` directory.
-
-#### Automated Releases
-
-When a version tag (e.g., `v1.0.0`) is pushed, GitHub Actions automatically builds executables for Windows, macOS, and Linux, then creates a GitHub release with downloadable archives.
+Built executables are placed in `dist/`. When a version tag (e.g., `v1.0.0`) is pushed, the GitHub Actions release workflow builds executables for Windows, macOS, and Linux and attaches them to a GitHub release (see `.github/workflows/release.yml`).
 
 ## Repository Layout
 
-- `oroitz/core/`: Python engine that orchestrates Volatility 3 workflows, output normalization, and session management (real Volatility 3 execution with automatic symbol table detection)
-- `oroitz/cli/`: Command-line interface that wraps the core engine with commands for quick triage and launching UIs
-- `oroitz/ui/gui/`: PySide6 desktop application providing visual workflow execution and session management
-- `oroitz/ui/tui/`: Textual-based terminal interface for keyboard-driven investigations
-- `oroitz/bindings/`: Language-specific SDKs (Python bindings implemented, future Node.js support)
-- `samples/`: Local directory intended to hold representative memory images for integration testing. Large images are not committed to the repository; use `scripts/fetch_samples.py` with `assets/samples.json` to populate this directory with approved samples. See `samples/README.md` for more information and legal/licensing notes.
-- `tests/`: Automated tests across core, CLI, and UI components
-- `docs/`: Specifications, ADRs, and contributor-facing guides (available on [GitHub Wiki](https://github.com/tears-mysthrala/Oroitz/wiki))
-
-Refer to [Project Structure Guide](https://github.com/tears-mysthrala/Oroitz/wiki/Project-Structure-Guide) for detailed module organization.
-
-Refer to [Development Plan](https://github.com/tears-mysthrala/Oroitz/wiki/Development-Plan) for the phased roadmap and sequencing strategy.
+- `oroitz/core/`: engine that orchestrates Volatility 3 execution, output normalization, sessions, cache, and local logging
+- `oroitz/cli/`: command-line interface (`quick-triage`, `accounts`, `tui`, `gui`)
+- `oroitz/ui/gui/`: PySide6 desktop application
+- `oroitz/ui/tui/`: Textual terminal interface
+- `oroitz/bindings/`: language SDK experiments (Python only; a Node.js binding is an idea, not an implementation)
+- `samples/`: local, git-ignored directory for memory images fetched with `scripts/fetch_samples.py`
+- `tests/`: automated tests for core, CLI, and UI components
+- `docs/`: specifications, ADRs, and contributor-facing guides (also mirrored on the [GitHub Wiki](https://github.com/tears-mysthrala/Oroitz/wiki))
 
 ## Documentation Index
 
@@ -152,7 +136,7 @@ Refer to [Development Plan](https://github.com/tears-mysthrala/Oroitz/wiki/Devel
 - [CLI User Guide](https://github.com/tears-mysthrala/Oroitz/wiki/CLI-Guide) - Command-line interface usage
 - [GUI User Guide](https://github.com/tears-mysthrala/Oroitz/wiki/GUI-Guide) - Desktop application tutorial
 - [TUI User Guide](https://github.com/tears-mysthrala/Oroitz/wiki/TUI-Guide) - Terminal interface guide
-- [Workflow Reference](https://github.com/tears-mysthrala/Oroitz/wiki/Workflow-Reference) - Complete workflow documentation
+- [Workflow Reference](https://github.com/tears-mysthrala/Oroitz/wiki/Workflow-Reference) - Workflow documentation
 - [Troubleshooting](https://github.com/tears-mysthrala/Oroitz/wiki/Troubleshooting) - Common issues and solutions
 
 ### Technical Documentation
@@ -162,13 +146,12 @@ Refer to [Development Plan](https://github.com/tears-mysthrala/Oroitz/wiki/Devel
 - [TUI plan](https://github.com/tears-mysthrala/Oroitz/wiki/TUI-Plan)
 - [GUI plan](https://github.com/tears-mysthrala/Oroitz/wiki/GUI-Plan)
 - [Workflow catalog](https://github.com/tears-mysthrala/Oroitz/wiki/Workflow-Catalog)
-- [Architectural decisions](https://github.com/tears-mysthrala/Oroitz/wiki/ADR-0001-Language-and-Runtime)
+- [Architectural decisions](docs/adrs/) (also on the wiki)
 - [Project structure guide](https://github.com/tears-mysthrala/Oroitz/wiki/Project-Structure-Guide)
-- [Development plan](https://github.com/tears-mysthrala/Oroitz/wiki/Development-Plan)
 
 ## Contributing
 
-Contribution guidelines will be published alongside the initial code scaffolding. In the meantime, please file issues or discussion topics to propose ideas, share findings, or coordinate development efforts.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Issues and discussion topics are welcome, especially around teaching use cases and lab exercises.
 
 ## Security
 
@@ -176,10 +159,8 @@ See [`SECURITY.md`](SECURITY.md) for vulnerability reporting guidance.
 
 ## License
 
-This project targets the MIT License; a formal `LICENSE` file will be added before the first code release.
+MIT — see [`LICENSE`](LICENSE). Volatility 3 retains its own license; see [Attribution and licenses](#attribution-and-licenses).
 
 ## Release Prep & CI
 
-We maintain a CI pipeline at `.github/workflows/ci.yml` which runs the test suite and a lightweight benchmark. Use `tools/benchmark.py` to run a local benchmark and generate `results/benchmark_report.json`.
-
-Before releasing, consult the [Release Checklist](https://github.com/tears-mysthrala/Oroitz/wiki/Release-Checklist) for validation steps (benchmarks, SBOM, packaging, security scan, and docs checks).
+The CI pipeline at `.github/workflows/ci.yml` runs the test suite and a lightweight benchmark. Use `tools/benchmark.py` to run a local benchmark and generate `results/benchmark_report.json`. Before tagging a release, consult the [Release Checklist](https://github.com/tears-mysthrala/Oroitz/wiki/Release-Checklist).

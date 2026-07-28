@@ -37,4 +37,4 @@ Dependencies managed by third parties (such as Volatility 3) are out of direct s
 
 - Keep your environment patched and updated before running memory forensics workloads.
 - Validate provenance for memory captures, symbol files, and plugins before ingesting them.
-- Disable telemetry and analytics features if regulations require fully offline execution.
+- Oroitz performs **local logging only** — no telemetry or analytics data ever leaves the machine, so it is suitable for fully offline execution by default.
